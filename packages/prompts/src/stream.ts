@@ -29,18 +29,25 @@ export const stream = {
 	) => {
 		process.stdout.write(`${styleText('gray', S_BAR)}\n${symbol}  `);
 		let lineWidth = 3;
-		for await (let chunk of iterable) {
-			chunk = chunk.replace(/\n/g, `\n${prefix}`);
-			if (chunk.includes('\n')) {
-				lineWidth = 3 + strip(chunk.slice(chunk.lastIndexOf('\n'))).length;
-			}
-			const chunkLen = strip(chunk).length;
-			if (lineWidth + chunkLen < process.stdout.columns) {
-				lineWidth += chunkLen;
-				process.stdout.write(chunk);
-			} else {
-				process.stdout.write(`\n${prefix}${chunk.trimStart()}`);
-				lineWidth = 3 + strip(chunk.trimStart()).length;
+		for await (const chunk of iterable) {
+			for (const [index, line] of chunk.split('\n').entries()) {
+				// A newline starts a new row, so only the text after it counts
+				// towards the width of that row
+				if (index > 0) {
+					process.stdout.write(`\n${prefix}`);
+					lineWidth = 3;
+				}
+				if (line === '') {
+					continue;
+				}
+				const lineLength = strip(line).length;
+				if (index > 0 || lineWidth + lineLength < process.stdout.columns) {
+					lineWidth += lineLength;
+					process.stdout.write(line);
+				} else {
+					process.stdout.write(`\n${prefix}${line.trimStart()}`);
+					lineWidth = 3 + strip(line.trimStart()).length;
+				}
 			}
 		}
 		process.stdout.write('\n');
